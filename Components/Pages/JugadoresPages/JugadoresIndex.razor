@@ -1,6 +1,6 @@
 ﻿@page "/Jugadores/Index"
 @inject NavigationManager Navigation
-@inject JugadoresServices jugadoresServices
+@inject IJugadoresApiService jugadoresApiService
 @rendermode InteractiveServer
 
 <PageTitle>Registro de Jugadores</PageTitle>
@@ -30,9 +30,6 @@
                     <div class="input-group">
                         <input class="form-control" @bind="ValorFiltro" @bind:event="oninput" placeholder="Buscar..." />
                         <button type="button" class="btn btn-outline-primary bi bi-search" @onclick="Buscar"></button>
-                        <button type="button" class="btn btn-outline-secondary" title="Limpiar" @onclick="Limpiar">
-                            <span class="bi bi-eraser"></span>
-                        </button>
                     </div>
                 </div>
 
@@ -44,24 +41,17 @@
                         <tr>
                             <th>JugadorId</th>
                             <th>Nombres</th>
-                            <th>Victorias</th>
-                            <th>Derrotas</th>
-                            <th>Empates</th>
-                            <th>Total</th>
+                            <th>Email</th>
                             <th>Opciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var j in ListaJugadores)
+                        @foreach (var j in ListaJugadorResponse)
                         {
-                            var total = j.Victorias + j.Derrotas + j.Empate;
                             <tr>
                                 <td>@j.JugadorId</td>
                                 <td>@j.Nombres</td>
-                                <td>@j.Victorias</td>
-                                <td>@j.Derrotas</td>
-                               <td>@j.Empate</td>
-                                <td>@total</td>
+                                <td>@j.Email</td>
                                 <td class="text-center">
                                     <a href="/Jugador/Edit/@j.JugadorId" class="btn btn-outline-primary bi bi-pencil-square" title="Editar"></a>
                                     <a href="/Jugador/Delete/@j.JugadorId" class="btn btn-outline-danger bi bi-trash" title="Eliminar"></a>
@@ -73,53 +63,57 @@
             </div>
         </div>
 
-        <div class="card-footer d-flex justify-content-between">
-            <label>Cantidad: @ListaJugadores.Count()</label>
-            <div class="d-flex gap-3">
-                <label>Total Victorias: @ListaJugadores.Sum(x => x.Victorias)</label>
-                <label>Total Derrotas: @ListaJugadores.Sum(x => x.Derrotas)</label>
-                <label>Total Empates: @ListaJugadores.Sum(x => x.Empate)</label>
-            </div>
+        <div class="card-footer d-flex justify-content-between"
         </div>
     </div>
 </div>
 
 @code {
-    public List<Jugadores> ListaJugadores { get; set; } = new();
+    public List<JugadorResponse> ListaJugadorResponse { get; set; } = new List<JugadorResponse>();
 
     public string Filtro { get; set; } = string.Empty;
     public string ValorFiltro { get; set; } = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        ListaJugadores = await jugadoresServices.Listar(j => j.JugadorId > 0);
+        await CargarJugadores();
+    }
+
+    public async Task CargarJugadores()
+    {
+        var Response = await jugadoresApiService.GetJugadoresAsync();
+
+        if (Response is Resource<List<JugadorResponse>>.Success succes)
+        {
+            ListaJugadorResponse = succes.Data;
+        }
+        else if (Response is Resource<List<JugadorResponse>>.Error error)
+        {
+            Console.WriteLine("Hay un error");
+        }
+
     }
 
     private async Task Buscar()
     {
-        if (!string.IsNullOrWhiteSpace(ValorFiltro) && Filtro == "Nombres")
+        ValorFiltro = ValorFiltro?.ToLower().Trim();
+
+        if (!string.IsNullOrEmpty(ValorFiltro))
         {
-            var v = ValorFiltro.ToLower();
-            ListaJugadores = await jugadoresServices.Listar(j => j.Nombres.ToLower().Contains(v));
-        }
-        else if (!string.IsNullOrWhiteSpace(ValorFiltro) && Filtro == "JugadorId")
-        {
-            if (int.TryParse(ValorFiltro, out var id))
+            if (Filtro == nameof(JugadorResponse.Nombres))
             {
-                ListaJugadores = await jugadoresServices.Listar(j => j.JugadorId == id);
+                ListaJugadorResponse = ListaJugadorResponse.Where(j => j.Nombres.ToLower().Contains(ValorFiltro)).ToList();
             }
+            else if (Filtro == nameof(JugadorResponse.Email))
+            {
+                ListaJugadorResponse = ListaJugadorResponse.Where(j => j.Email.ToLower().Contains(ValorFiltro)).ToList();
+            }
+
         }
         else
         {
-            ListaJugadores = await jugadoresServices.Listar(j => j.JugadorId > 0);
+            await CargarJugadores();
         }
-    }
-
-    private async Task Limpiar()
-    {
-        Filtro = string.Empty;
-        ValorFiltro = string.Empty;
-        ListaJugadores = await jugadoresServices.Listar(j => j.JugadorId > 0);
     }
 
 }

@@ -130,8 +130,6 @@ else
     private async Task Modificar()
     {
         if (Partida is null) return;
-
-        // -------- Validaciones con JS --------
         if (Partida.Jugador1Id <= 0)
         {
             await JSRuntime.InvokeVoidAsync("alert", "Debe seleccionar el Jugador 1.");
