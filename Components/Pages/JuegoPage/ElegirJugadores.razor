@@ -104,7 +104,7 @@
 </div>
 
 @code {
-    private List<Jugadores> Jugadores = new();
+    private List<Jugadores> Jugadores = new List<Jugadores>();
     private int JugadorXId = 0;
     private int JugadorOId = 0;
 
@@ -113,14 +113,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // Cargar selectores
         Jugadores = await jugadoresServices.Listar(j => j.JugadorId > 0);
 
-        // Permitir varias partidas en curso a la vez (acepta "En Curso" y "EnCurso")
         enCurso = await partidasServices.Listar(p =>
             p.EstadoPartida == "En Curso" || p.EstadoPartida == "EnCurso");
 
-        // Pendientes
         pendientes = await partidasServices.Listar(p => p.EstadoPartida == "Pendiente");
     }
 

@@ -19,7 +19,6 @@ namespace Registro.Models
 
         public DateTime FechaMovimiento { get; set; } = DateTime.UtcNow;
 
-        // Propiedades de navegación
         [ForeignKey(nameof(PartidaId))]
         public virtual Partidas Partida { get; set; }
 

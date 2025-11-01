@@ -1,6 +1,6 @@
 ﻿@page "/Partidas/Index"
 @inject NavigationManager Navigation
-@inject Registro.Services.PartidasServices partidasServices
+@inject IPartidaApiService partidasApiServices
 @rendermode InteractiveServer
 
 <PageTitle>Registro de Partidas</PageTitle>
@@ -32,9 +32,6 @@
                     <div class="input-group">
                         <input class="form-control" @bind="ValorFiltro" placeholder="Buscar..." />
                         <button type="button" class="btn btn-outline-primary bi bi-search" @onclick="Buscar"></button>
-                        <button type="button" class="btn btn-outline-secondary" title="Limpiar" @onclick="Limpiar">
-                            <span class="bi bi-eraser"></span>
-                        </button>
                     </div>
                 </div>
 
@@ -57,11 +54,6 @@
                             <th>PartidaId</th>
                             <th>Jugador1</th>
                             <th>Jugador2</th>
-                            <th>Estado</th>
-                            <th>Turno</th>
-                            <th>Ganador</th>
-                            <th>Inicio</th>
-                            <th>Fin</th>
                             <th class="text-center">Opciones</th>
                         </tr>
                     </thead>
@@ -70,15 +62,9 @@
                         {
                             <tr>
                                 <td>@p.PartidaId</td>
-                                <td>@p.Jugador1?.Nombres</td>
-                                <td>@(p.Jugador2?.Nombres ?? "-")</td>
-                                <td>@p.EstadoPartida</td>
-                                <td>@p.TurnoJugador?.Nombres</td>
-                                <td>@GetGanadorTexto(p)</td>
-                                <td>@p.FechaInicio.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                                <td>@(p.FechaFin.HasValue? p.FechaFin.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-")</td>
+                                <td>@p.Jugador1Id</td>
+                                <td>@(p.Jugador2Id == null ? "N/A" : @p.Jugador2Id )</td>
                                 <td class="text-center">
-                                    <!-- Quitado JUGAR -->
                                     <a href="/Partida/Edit/@p.PartidaId" class="btn btn-outline-primary bi bi-pencil-square" title="Editar"></a>
                                 </td>
                             </tr>
@@ -89,20 +75,15 @@
         </div>
 
         <div class="card-footer d-flex justify-content-between align-items-center">
-            <label>Cantidad: @ListaPartidas.Count()</label>
-            <div class="d-flex gap-3">
-                <label>En curso: @ListaPartidas.Count(x => EsEstado(x, "En Curso") || EsEstado(x, "EnCurso"))</label>
-                <label>Finalizadas: @ListaPartidas.Count(x => EsEstado(x, "Finalizada"))</label>
-            </div>
         </div>
     </div>
 </div>
 
 @code {
-    private List<Partidas> ListaPartidas { get; set; } = new();
+    private List<PartidaResponse> ListaPartidas { get; set; } = new List<PartidaResponse>();
 
     private string Filtro { get; set; } = string.Empty;
-    private string ValorFiltro { get; set; } = string.Empty;
+    private int ValorFiltro { get; set; }
     private DateTime? Desde { get; set; }
     private DateTime? Hasta { get; set; }
 
@@ -110,50 +91,39 @@
 
     protected override async Task OnInitializedAsync()
     {
-        ListaPartidas = await partidasServices.Listar(p => p.PartidaId > 0);
+        await CargarPartidas();
+    }
+
+    public async Task CargarPartidas()
+    {
+        var Response = await partidasApiServices.GetPartidasAsync();
+
+        if (Response is Resource<List<PartidaResponse>>.Success succes)
+        {
+            ListaPartidas = succes.Data;
+        }
+        else if (Response is Resource<List<PartidaResponse>>.Error error)
+        {
+            Console.WriteLine("Hay un error");
+        }
+
     }
 
     private async Task Buscar()
     {
-        if (Filtro == "Estado" && !string.IsNullOrWhiteSpace(ValorFiltro))
-        {
-            var v = ValorFiltro.ToLower();
-            ListaPartidas = await partidasServices.Listar(p => (p.EstadoPartida ?? "").ToLower().Contains(v));
-        }
-        else if (Filtro == "PartidaId" && int.TryParse(ValorFiltro, out var partidaId))
-        {
-            ListaPartidas = await partidasServices.Listar(p => p.PartidaId == partidaId);
-        }
-        else if (Filtro == "JugadorId" && int.TryParse(ValorFiltro, out var jugadorId))
-        {
-            ListaPartidas = await partidasServices.Listar(p => p.Jugador1Id == jugadorId || p.Jugador2Id == jugadorId);
-        }
-        else if (Filtro == "Fecha")
-        {
-            if (Desde is null && Hasta is null)
-            {
-                ListaPartidas = await partidasServices.Listar(p => p.PartidaId > 0);
-                return;
-            }
 
-            var desde = Desde ?? DateTime.MinValue;
-            var hasta = (Hasta?.Date.AddDays(1).AddTicks(-1)) ?? DateTime.MaxValue;
-
-            ListaPartidas = await partidasServices.Listar(p => p.FechaInicio >= desde && p.FechaInicio <= hasta);
+        if (ValorFiltro != null && Filtro == "Jugador 1")
+        {
+            ListaPartidas = ListaPartidas.Where(j => j.Jugador1Id == ValorFiltro).ToList();
+        }
+        else if (ValorFiltro != null && Filtro == "Jugador 2")
+        {
+            ListaPartidas = ListaPartidas.Where(j => j.Jugador2Id == ValorFiltro).ToList();
         }
         else
         {
-            ListaPartidas = await partidasServices.Listar(p => p.PartidaId > 0);
+            await CargarPartidas();
         }
-    }
-
-    private void Limpiar()
-    {
-        Filtro = string.Empty;
-        ValorFiltro = string.Empty;
-        Desde = null;
-        Hasta = null;
-        _ = Buscar();
     }
 
     private static bool EsEstado(Partidas p, string estado)
@@ -168,7 +138,6 @@
                 return "Empate";
             return p.Ganador?.Nombres ?? "-";
         }
-        // si no ha finalizado, mantenemos "-"
         return "-";
     }
 }

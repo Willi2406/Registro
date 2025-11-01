@@ -1,13 +1,9 @@
 ﻿@page "/Jugador/Edit/{JugadorId:int}"
-@inject Registro.Services.JugadoresServices jugadoresService
+@inject IJugadoresApiService jugadoresApiService
 @inject NavigationManager navigationManager
 @rendermode InteractiveServer
 
 <PageTitle>Modificar Jugador</PageTitle>
-
-<EditForm Model="Jugador" OnValidSubmit="Modificar">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
 
     <div class="container">
         <div class="card shadow-lg">
@@ -17,67 +13,56 @@
 
             <div class="card-body">
                 <div class="mb-3">
-                    <label class="form-label"><strong>JugadorId</strong></label>
-                    <InputNumber class="form-control" @bind-Value="Jugador.JugadorId" Disabled />
+                    <label class="form-label"><strong>Nombre</strong></label>
+                    <InputText class="form-control" @bind-Value="NombreUsuario"/>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label"><strong>Nombres</strong></label>
-                    <InputText class="form-control" @bind-Value="Jugador.Nombres" />
-                    <ValidationMessage For="(() => Jugador.Nombres)" />
-                </div>
-
-                <!-- Conteos derivados: solo lectura -->
-                <div class="row g-3">
-                    <div class="col">
-                        <label class="form-label"><strong>Victorias</strong></label>
-                        <input class="form-control" value="@Jugador.Victorias" readonly />
-                    </div>
-                    <div class="col">
-                        <label class="form-label"><strong>Derrotas</strong></label>
-                        <input class="form-control" value="@Jugador.Derrotas" readonly />
-                    </div>
-                    <div class="col">
-                        <label class="form-label"><strong>Empates</strong></label>
-                        <input class="form-control" value="@Jugador.Empate" readonly />
-                    </div>
+                    <label class="form-label"><strong>Email</strong></label>
+                    <InputText class="form-control" @bind-Value="EmailUsuario"/>
                 </div>
             </div>
 
             <div class="card-footer text-center mt-2">
-                <a href="/" class="btn btn-secondary">Volver</a>
-                <button type="submit" class="btn btn-primary bi bi-floppy">Guardar</button>
+            @if (!(AlertType == "success"))
+            {
+                <button type="button" class="btn btn-outline-success bi bi-check-circle" @onclick="Modificar">
+                    Guardar
+                </button>
+            }
+            <a href="/Jugadores/Index" class="btn btn-outline-secondary bi bi-arrow-bar-left">
+                Volver
+            </a>
             </div>
         </div>
     </div>
-</EditForm>
 
 @code {
     [Parameter] public int JugadorId { get; set; }
-    public Jugadores Jugador { get; set; } = new Jugadores();
-    public string ErrorNombre { get; set; } = string.Empty;
+    public string AlertType { get; set; }
+    public string AlertMessage { get; set; }
+    public string NombreUsuario { get; set; } = string.Empty;
+    public string EmailUsuario { get; set; } = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        Jugador = await jugadoresService.Buscar(JugadorId);
+        var Jugador = await jugadoresApiService.GetJugadoresAsync(JugadorId);
+        NombreUsuario = Jugador.Data.Nombres;
+        EmailUsuario = Jugador.Data.Email;
     }
 
     public async Task Modificar()
     {
-        ErrorNombre = string.Empty;
-
-        var existeOtro = (await jugadoresService.Listar(j =>
-            j.Nombres == Jugador.Nombres && j.JugadorId != Jugador.JugadorId)).Any();
-        if (existeOtro)
+        var ok = await jugadoresApiService.PutJugador(JugadorId, NombreUsuario, EmailUsuario);
+        if (ok is Resource<JugadorResponse>.Success)
         {
-            ErrorNombre = "Ya existe otro jugador con ese nombre.";
-            return;
+            AlertMessage = "Se ha Creado el Jugador";
+            AlertType = "success";
         }
-
-        var ok = await jugadoresService.Guardar(Jugador);
-        if (ok)
+        else if (ok is Resource<JugadorResponse>.Error)
         {
-            navigationManager.NavigateTo("/");
+            AlertMessage = "No se Pudo Crear el Jugador";
+            AlertType = "danger";
         }
     }
 }
